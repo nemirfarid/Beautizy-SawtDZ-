@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">Beautizy Sawt</string>
+    <string name="studio_brand_title">BEAUTIZY SAWT AI</string>
+    <string name="studio_tagline">DZ Premium Voice Studio</string>
+    <string name="nav_studio">Studio</string>
+    <string name="nav_voices">Voix</string>
+    <string name="nav_history">Historique</string>
+    <string name="nav_engine">Moteur</string>
+    <string name="badge_demo_mode">MODE DÉMO</string>
+    <string name="badge_connected">CONNECTÉ</string>
+    <string name="btn_generate_voice">Générer la voix</string>
+    <string name="btn_download_wav">Télécharger en WAV</string>
+    <string name="btn_normalize_daridja">Normaliser daridja</string>
+    <string name="btn_generate_script">Générateur de scripts</string>
+    <string name="btn_test_connection">Tester la connexion</string>
+    <string name="cd_play_audio">Lire l\'audio</string>
+    <string name="cd_pause_audio">Mettre en pause</string>
+    <string name="cd_stop_audio">Arrêter la lecture</string>
+    <string name="cd_replay_audio">Rejouer depuis le début</string>
+    <string name="cd_share_audio">Partager le fichier WAV</string>
+    <string name="cd_export_wav">Télécharger au format WAV</string>
+    <string name="cd_studio_hero">Studio d\'enregistrement vocal BEAUTIZY noir charbon et or</string>
+    <string name="cd_empty_archive">Microphone de studio sur marbre noir</string>
+</resources>

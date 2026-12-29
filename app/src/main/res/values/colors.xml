@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="coal_black">#FF121212</color>
+    <color name="coal_surface">#FF1A1917</color>
+    <color name="gold_primary">#FFD4AF37</color>
+    <color name="cream_ivory">#FFF6F0E7</color>
+    <color name="icon_bg">#FF0F1110</color>
+</resources>

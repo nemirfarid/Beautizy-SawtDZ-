@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path
+        name="studio_audio"
+        path="audio/" />
+    <cache-path
+        name="shared_exports"
+        path="exports/" />
+</paths>

@@ -1,0 +1,12 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.7.0
+huggingface_hub>=0.24.0
+# Install ONLY the backend you choose according to its license & hardware:
+# --- Hadra-TTS-piper (MIT, lightweight CPU-friendly) ---
+# piper-tts>=1.2.0
+# --- KasbahTTS-V0 (MIT, GPU recommended, F5-TTS architecture) ---
+# f5-tts
+# torch
+# torchaudio
+# soundfile

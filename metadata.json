@@ -1,0 +1,6 @@
+{
+  "name": "Beautizy Sawt",
+  "description": "Studio vocal publicitaire en daridja algérienne pour BEAUTIZY : éditeur et normalisateur daridja, générateur de scripts, connexion aux moteurs open source (KasbahTTS, Hadra-TTS, EL-HARRACHI-Lite), coffre de voix autorisées, lecteur waveform et export WAV.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
