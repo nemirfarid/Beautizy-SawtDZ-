@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - feat/hadra-tts-android-audit
+      - feat/hadra-darja-ondevice-engine
   workflow_dispatch:
 
 permissions:
