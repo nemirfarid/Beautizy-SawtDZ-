@@ -3,45 +3,41 @@
 Date: 2026-12-30  
 Target: SawtDZ on Android, local synthesis, no PC/server/API account at runtime.
 
-## Decision
+## Current app architecture
 
-Do **not** replace the current demo with a fake “AI generated” result. The app currently has a real backend client and a clearly labeled system-TTS preview. A true on-device Daridja engine needs a native inference runtime, the model and its matching text/phoneme frontend, voice selection, WAV output, and device testing.
+The app already has a synthesis abstraction at `TtsBackendClient.synthesize(...)`, repository orchestration, WAV history/playback/export, and an explicit system-TTS demo path. A local neural engine must be added as a separate backend, not pretend that Android's system voice is Algerian Daridja.
 
-## Best candidate to investigate
+## Candidate Daridja model
 
 **Hadra-TTS-piper** — https://huggingface.co/touati-kamel/Hadra-TTS-piper
 
-The project documentation in the current repo describes it as Piper/VITS ONNX, MIT, with three voice IDs:
-- 0 — kahwa
-- 1 — rawi
-- 2 — loubna
+Repo notes list Piper/VITS ONNX and three speaker IDs: 0 kahwa, 1 rawi, 2 loubna, at 22.05 kHz. Model is stated as MIT. Before commercial redistribution, check upstream dataset/voice rights and preserve all license notices.
 
-Model format should be a Piper-compatible `.onnx` plus `.onnx.json` configuration. This is the most plausible path for a local Android CPU engine, rather than the PyTorch Hadra-Kokoro 82M checkpoint.
+Model format is Piper's `.onnx` + `.onnx.json`. The JSON contains phonemizer and synthesis settings; it is not automatically equivalent to sherpa-onnx's VITS `tokens.txt` / lexicon configuration. That frontend compatibility is a key integration risk.
 
-## Android route
+## Android inference candidate: sherpa-onnx
 
-1. Obtain and inspect the actual Hadra-Piper ONNX model and JSON config. Confirm tokenizer/phonemizer requirements, file sizes, sample rate, speaker IDs, and license notices.
-2. Integrate a compatible Android ONNX inference runtime (candidate: sherpa-onnx Android AAR / Piper VITS support). Check that this exact exported model/config is accepted; “Piper ONNX” alone does not guarantee compatibility.
-3. Package runtime binaries and download the voice model once on first use into app-private storage. Show download size/progress, checksum, retry, and offline-ready status. Do not bundle large weights into the initial APK.
-4. Add a Daridja backend implementation behind the existing synthesis interface. Keep synthesis on a background dispatcher; map the 3 persona IDs to voice choices; convert returned PCM to WAV using the app's existing audio/export pipeline.
-5. If model/runtime fails, display a truthful error and preserve the current system preview as a separate, explicitly non-Daridja option.
-6. Validate on OPPO A18 / Android 15: cold load, first synthesis, repeat synthesis, 30–45 second ad script, memory peak, storage use, airplane-mode synthesis, French loanwords, Arabic-script and Latin-script Daridja, cancellation, WAV playback/export.
+Sherpa-ONNX provides Android native/JNI TTS, Kotlin APIs, offline VITS/Piper support, and model generation to WAV. It is a credible on-device runtime; it is not itself the Daridja voice model.
 
-## Important blockers before implementation
+References:
+- Android/Kotlin API and Piper model support: https://github.com/k2-fsa/sherpa-onnx
+- Android TTS source: https://github.com/k2-fsa/sherpa-onnx/tree/master/android/SherpaOnnxTtsEngine
+- Piper/VITS model examples: https://k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/vits.html
+- Maven/JitPack setup and Kotlin/Java TTS sample: https://k2-fsa.github.io/sherpa/onnx/java-api/maven-tts.html
 
-- The model card's claimed MIT license must be preserved, and upstream training dataset/voice rights should be checked before commercial redistribution.
-- No model files or native Android inference engine are currently included in this repository.
-- The existing Python/FastAPI backend guide is not a phone-only solution.
-- The 82M Hadra-Kokoro checkpoint uses a Python/PyTorch pipeline and is not a drop-in Android runtime.
-- A successful Gradle build alone cannot prove Daridja inference works. This feature must be verified by generating and listening to a real WAV on a physical Android device.
+## Implementation sequence (phone-only user; build via GitHub Actions)
 
-## Related sources
+1. Inspect actual HF repository contents and download metadata for Hadra-Piper: confirm direct model/config URLs, size, hash, phonemizer, symbol inventory, sample rate, speaker mapping, and commercial voice/data rights.
+2. Add a pinned sherpa-onnx Android dependency and validate the Gradle build on a separate feature branch.
+3. Add a model manager that downloads model + config + required frontend assets to app-private storage with progress, resume/retry, SHA-256 validation, and storage check. Keep weights out of the initial APK.
+4. Add an offline synthesis backend. Initialize native TTS off the UI thread, map persona to speaker IDs 0/1/2, synthesize the entered Daridja, save a real 22.05 kHz WAV, and pass it through the app's existing history/player/export path.
+5. Preserve demo preview as explicitly non-Daridja; never silently fall back to it after neural failure.
+6. Add unit/contract tests and CI build; test on OPPO A18 / Android 15 for first-run download, offline repeat generation, 30–45s ad script, Arabic and Latin script, French code-switching, memory, and WAV validity.
 
-- Hadra-TTS Kokoro model card (Daridja + French code-switching, Apache-2.0): https://huggingface.co/touati-kamel/Hadra-TTS-kokoro
-- Hadra-TTS Piper model: https://huggingface.co/touati-kamel/Hadra-TTS-piper
-- Sherpa-ONNX Piper TTS documentation: https://k2-fsa.github.io/sherpa/onnx/tts/piper.html
-- Sherpa-ONNX Android demo: https://github.com/icommori/sherpa_tts_android_demo
+## Current blocker
+
+The public listing identifies model format, voices, and license, but this audit has not verified the actual downloadable ONNX/config files or the exact Piper phonemizer frontend compatibility with sherpa-onnx. That is the required next technical check. Guessing at a Piper config, adding an unverified native dependency, or producing an APK that merely compiles would risk another non-working result.
 
 ## Status
 
-Audit only. No on-device Daridja synthesis has been implemented or tested in this commit. Do not label this branch or any APK as working Daridja TTS until the model/runtime integration and physical-device audio test pass.
+Audit and integration plan only. No on-device Daridja synthesis has been implemented or tested in this commit. Do not label any APK as working Daridja TTS until model/runtime integration and physical-device audio test pass.
