@@ -11,7 +11,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URL
-import java.security.MessageDigest
 import org.json.JSONObject
 
 /**
@@ -97,7 +96,7 @@ class HadraOnDeviceEngine(private val context: Context) {
             try {
                 val audio = tts.generate(text, sid = 0, speed = 1.0f)
                 output.parentFile?.mkdirs()
-                check(audio.sampleRate() > 0) { "Le moteur n'a pas produit de fréquence audio valide." }
+                check(audio.sampleRate > 0) { "Le moteur n'a pas produit de fréquence audio valide." }
                 audio.save(output.absolutePath)
                 check(output.exists() && output.length() > 44) { "La génération WAV a échoué." }
                 output
