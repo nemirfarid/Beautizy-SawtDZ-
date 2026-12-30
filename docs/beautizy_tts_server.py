@@ -31,7 +31,10 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 MODEL_ID = os.getenv("BEAUTIZY_MODEL", "hadra_tts_piper")
-PIPER_MODEL_PATH = os.getenv("PIPER_MODEL_PATH", "")  # Chemin vers le fichier .onnx Hadra-TTS-piper
+PIPER_MODEL_PATH = os.getenv("PIPER_MODEL_PATH", "")  # Chemin local facultatif
+PIPER_MODEL_REPO = os.getenv("PIPER_MODEL_REPO", "touati-kamel/Hadra-TTS-piper")
+PIPER_MODEL_FILENAME = os.getenv("PIPER_MODEL_FILENAME", "")  # Facultatif si le dépôt contient un seul ONNX
+PIPER_MODEL_CACHE = os.getenv("PIPER_MODEL_CACHE", "./models/hadra-piper")
 KASBAH_CKPT_PATH = os.getenv("KASBAH_CKPT_PATH", "")  # Chemin optionnel checkpoint KasbahTTS-V0
 KASBAH_REF_WAV = os.getenv("KASBAH_REF_WAV", "")      # Audio de référence autorisé (WAV)
 KASBAH_REF_TEXT = os.getenv("KASBAH_REF_TEXT", "")    # Transcription exacte de l'audio de réf.
@@ -101,7 +104,7 @@ def synthesize(req: SynthRequest):
         try:
             cmd = [
                 "piper",
-                "--model", PIPER_MODEL_PATH,
+                "--model", model_path,
                 "--length_scale", str(length_scale),
                 "--noise_scale", str(noise_scale),
                 "--sentence_silence", str(sentence_silence),
@@ -126,7 +129,7 @@ def synthesize(req: SynthRequest):
             return Response(
                 content=audio_bytes,
                 media_type="audio/wav",
-                headers={"X-Beautizy-Engine": "Hadra-TTS-piper (MIT)"},
+                headers={"X-Beautizy-Engine": f"Hadra-TTS-piper · {PIPER_MODEL_REPO} · voix {requested_speaker} (MIT)"},
             )
         finally:
             if Path(wav_path).exists():
