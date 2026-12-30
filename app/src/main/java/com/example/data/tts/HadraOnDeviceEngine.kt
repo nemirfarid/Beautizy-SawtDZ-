@@ -2,10 +2,12 @@ package com.example.data.tts
 
 import android.content.Context
 import com.github.csukuangfj.piper.phonemize.piperPhonemizeInitialize
+import com.github.csukuangfj.piper.phonemize.piperPhonemizeText
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
+import com.k2fsa.sherpa.onnx.GenerationConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -96,7 +98,19 @@ class HadraOnDeviceEngine(private val context: Context) {
             )
             val tts = OfflineTts(config = config)
             try {
-                val audio = tts.generate(text, sid = 0, speed = 1.0f)
+                val phonemized = piperPhonemizeText(text, tts.lang().ifBlank { "ar" })
+                    ?: error("La phonémisation Daridja a échoué.")
+                val phonemeCodepoints = try {
+                    Array(phonemized.numSentences) { index -> phonemized.getPhonemes(index) }
+                } finally {
+                    phonemized.close()
+                }
+                val generation = GenerationConfig().apply {
+                    sid = 0
+                    speed = 1.0f
+                    this.phonemeCodepoints = phonemeCodepoints
+                }
+                val audio = tts.generateWithConfig("", generation)
                 output.parentFile?.mkdirs()
                 check(audio.sampleRate > 0) { "Le moteur n'a pas produit de fréquence audio valide." }
                 check(audio.save(output.absolutePath)) { "Échec d'écriture du WAV généré." }
