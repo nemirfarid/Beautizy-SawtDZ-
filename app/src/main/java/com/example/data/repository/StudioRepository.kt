@@ -79,8 +79,9 @@ class StudioRepository(
             config.endpointUrl.isBlank()
         ) {
             runCatching {
-                HadraOnDeviceEngine(context).installModel()
-                HadraOnDeviceEngine(context).synthesize(
+                val localEngine = HadraOnDeviceEngine(context)
+                localEngine.installModel()
+                localEngine.synthesize(
                     text = normalizedScript,
                     output = outputFile,
                     speed = speed
