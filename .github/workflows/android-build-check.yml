@@ -26,6 +26,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Python 3.11 for ONNX conversion
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -33,24 +38,24 @@ jobs:
 
       - name: Create temporary AI Studio debug keystore
         run: |
-          keytool -genkeypair -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
+          keytool -genkeypair -v \\
+            -keystore debug.keystore \\
+            -storepass android \\
+            -alias androiddebugkey \\
+            -keypass android \\
+            -keyalg RSA \\
+            -keysize 2048 \\
+            -validity 10000 \\
             -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Prepare Hadra Darja Piper model assets
         run: |
           mkdir -p app/src/main/assets/hadra
-          curl -fL --retry 3 --retry-delay 2 \
-            https://huggingface.co/touati-kamel/Hadra-TTS-piper/resolve/main/model.onnx \
+          curl -fL --retry 3 --retry-delay 2 \\
+            https://huggingface.co/touati-kamel/Hadra-TTS-piper/resolve/main/model.onnx \\
             -o app/src/main/assets/hadra/model.onnx
-          curl -fL --retry 3 --retry-delay 2 \
-            https://huggingface.co/touati-kamel/Hadra-TTS-piper/resolve/main/model.onnx.json \
+          curl -fL --retry 3 --retry-delay 2 \\
+            https://huggingface.co/touati-kamel/Hadra-TTS-piper/resolve/main/model.onnx.json \\
             -o app/src/main/assets/hadra/model.onnx.json
           python3 -m pip install --user onnx==1.17.0
           python3 scripts/prepare_hadra_piper.py
