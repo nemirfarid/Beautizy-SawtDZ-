@@ -99,7 +99,7 @@ class HadraOnDeviceEngine(private val context: Context) {
                 val audio = tts.generate(text, sid = 0, speed = 1.0f)
                 output.parentFile?.mkdirs()
                 check(audio.sampleRate > 0) { "Le moteur n'a pas produit de fréquence audio valide." }
-                audio.save(output.absolutePath)
+                check(audio.save(output.absolutePath)) { "Échec d'écriture du WAV généré." }
                 check(output.exists() && output.length() > 44) { "La génération WAV a échoué." }
                 output
             } finally {
