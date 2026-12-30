@@ -12,6 +12,7 @@ import com.example.data.local.AuthorizedVoiceDao
 import com.example.data.local.AuthorizedVoiceEntity
 import com.example.data.local.EnginePreferencesStore
 import com.example.data.remote.TtsBackendClient
+import com.example.data.tts.HadraOnDeviceEngine
 import com.example.data.remote.TtsSynthRequest
 import com.example.data.remote.TtsSynthResult
 import com.example.domain.model.BackendAdapter
@@ -73,20 +74,37 @@ class StudioRepository(
         val outputFile = createOutputWavFile("daridja")
         val refBytes = activeVoice?.referenceAudioUri?.let { readUriBytesSafe(it) }
 
-        val synthResult = backendClient.synthesize(
-            config = config,
-            request = TtsSynthRequest(
-                text = normalizedScript,
-                style = style,
-                speed = speed,
-                pauseMode = pauseMode,
-                expressiveness = expressiveness,
-                modelId = config.selectedModelId,
-                voiceId = activeVoice?.backendSpeakerId?.ifBlank { null },
-                referenceAudioBytes = refBytes
-            ),
-            outputFile = outputFile
-        )
+        val synthResult = if (
+            config.selectedModelId == HadraOnDeviceEngine.MODEL_ID &&
+            config.endpointUrl.isBlank()
+        ) {
+            runCatching {
+                HadraOnDeviceEngine(context).installModel()
+                HadraOnDeviceEngine(context).synthesize(
+                    text = normalizedScript,
+                    output = outputFile,
+                    speed = speed
+                )
+                TtsSynthResult.Success(outputFile, "Hadra-TTS Piper Darja · local/offline")
+            }.getOrElse { error ->
+                TtsSynthResult.Error(error.localizedMessage ?: "Erreur moteur Hadra local.")
+            }
+        } else {
+            backendClient.synthesize(
+                config = config,
+                request = TtsSynthRequest(
+                    text = normalizedScript,
+                    style = style,
+                    speed = speed,
+                    pauseMode = pauseMode,
+                    expressiveness = expressiveness,
+                    modelId = config.selectedModelId,
+                    voiceId = activeVoice?.backendSpeakerId?.ifBlank { null },
+                    referenceAudioBytes = refBytes
+                ),
+                outputFile = outputFile
+            )
+        }
 
         return when (synthResult) {
             is TtsSynthResult.Success -> {
