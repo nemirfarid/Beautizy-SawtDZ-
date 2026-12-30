@@ -23,12 +23,11 @@ def main() -> None:
         raise SystemExit("Piper config missing phoneme_id_map")
     with TOKENS.open("w", encoding="utf-8") as out:
         for symbol, ids in sorted(id_map.items(), key=lambda item: item[1][0]):
-            if symbol == "\\n":
+            if symbol == "\n":
                 continue
-            out.write(f"{symbol} {ids[0]}\\n")
+            out.write(f"{symbol} {ids[0]}\n")
 
     model = onnx.load(str(MODEL))
-    # Replace metadata rather than appending duplicates on repeated CI runs.
     del model.metadata_props[:]
     metadata = {
         "model_type": "vits",
