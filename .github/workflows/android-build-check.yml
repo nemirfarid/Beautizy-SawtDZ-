@@ -43,6 +43,19 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
+      - name: Prepare Hadra Darja Piper model assets
+        run: |
+          mkdir -p app/src/main/assets/hadra
+          curl -fL --retry 3 --retry-delay 2 \
+            https://huggingface.co/touati-kamel/Hadra-TTS-piper/resolve/main/model.onnx \
+            -o app/src/main/assets/hadra/model.onnx
+          curl -fL --retry 3 --retry-delay 2 \
+            https://huggingface.co/touati-kamel/Hadra-TTS-piper/resolve/main/model.onnx.json \
+            -o app/src/main/assets/hadra/model.onnx.json
+          python3 -m pip install --user onnx==1.17.0
+          python3 scripts/prepare_hadra_piper.py
+          rm app/src/main/assets/hadra/model.onnx.json
+
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
