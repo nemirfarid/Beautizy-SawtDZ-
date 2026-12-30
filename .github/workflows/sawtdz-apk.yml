@@ -14,7 +14,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v3\n        with:\n          cmdline-tools-version: 12266719\n          accept-android-sdk-licenses: true\n          log-accepted-android-sdk-licenses: true\n          packages: platform-tools
       - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - run: chmod +x gradlew
       - run: ./gradlew --no-daemon assembleDebug
