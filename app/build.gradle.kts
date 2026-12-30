@@ -101,6 +101,9 @@ dependencies {
   implementation(libs.logging.interceptor)
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
+  // Native offline neural TTS runtime + Piper text phonemizer for Hadra Algerian Darja.
+  implementation("com.github.k2-fsa:sherpa-onnx:v1.13.8")
+  implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
   implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
