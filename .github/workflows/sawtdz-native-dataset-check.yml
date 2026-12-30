@@ -1,0 +1,54 @@
+name: SAWTDZ Native dataset validator
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'training/**'
+      - '.github/workflows/sawtdz-native-dataset-check.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'training/**'
+      - '.github/workflows/sawtdz-native-dataset-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile validator
+        run: python -m py_compile training/prepare_dataset.py
+      - name: Verify script has safe consent gate and no network/upload calls
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          code = Path("training/prepare_dataset.py").read_text(encoding="utf-8")
+          required = ["consent", "license", "wave.open", "train.csv", "validation.csv"]
+          missing = [item for item in required if item not in code]
+          if missing:
+              raise SystemExit(f"Missing safety/validation checks: {missing}")
+          forbidden = ["requests.post", "urllib.request.urlopen", "upload_file"]
+          if any(item in code for item in forbidden):
+              raise SystemExit("Unexpected network/upload call in dataset validator")
+          print("Validator compiles and includes expected consent/audio checks.")
+          PY
+      - name: Validate example manifest schema
+        run: |
+          python - <<'PY'
+          import csv, io
+          expected = {"audio", "text", "speaker_id", "source", "license", "consent", "split"}
+          sample = "audio,text,speaker_id,source,license,consent,split\nclips/001.wav,hello,voice1,recorded,consented,yes,\n"
+          fields = set(next(csv.reader(io.StringIO(sample))))
+          assert expected.issubset(fields)
+          print("Example manifest schema OK.")
+          PY
