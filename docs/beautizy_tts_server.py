@@ -69,7 +69,10 @@ def synthesize(req:SynthRequest):
         with tempfile.NamedTemporaryFile(suffix=".wav",delete=False) as tmp: wav_path=tmp.name
         try:
             with wave.open(wav_path,"wb") as wav_file:
-                voice.synthesize(req.text,wav_file,speaker_id=sid,length_scale=length_scale)
+                wav_file.setnchannels(1)
+                wav_file.setsampwidth(2)
+                wav_file.setframerate(int(voice.config.sample_rate))
+                voice.synthesize_wav(req.text,wav_file,set_wav_format=False,speaker_id=sid)
             audio=Path(wav_path).read_bytes()
             if len(audio)<44 or audio[:4]!=b"RIFF" or audio[8:12]!=b"WAVE": raise RuntimeError(f"Invalid WAV output, bytes={len(audio)}")
             return Response(audio,media_type="audio/wav",headers={"X-SawtDZ-Engine":"Piper-Python","X-SawtDZ-Model":PIPER_MODEL_REPO,"X-SawtDZ-Version":app.version})
