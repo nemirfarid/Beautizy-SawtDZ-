@@ -62,14 +62,15 @@ def health():
 def synthesize(req:SynthRequest):
     try:
         model,config=resolve_model()
-        from piper import PiperVoice
+        from piper import PiperVoice, SynthesisConfig
         voice=PiperVoice.load(model,config_path=config)
         sid=speaker_id(config,req.voice_id or req.style)
         length_scale=1/max(.6,min(1.6,req.speed))
         with tempfile.NamedTemporaryFile(suffix=".wav",delete=False) as tmp: wav_path=tmp.name
         try:
             # Build WAV ourselves from Piper audio chunks, avoiding Piper's lazy WAV-header bug.
-            chunks=list(voice.synthesize(req.text, speaker_id=sid))
+            syn_config=SynthesisConfig(speaker_id=sid, length_scale=length_scale)
+            chunks=list(voice.synthesize(req.text, syn_config))
             if not chunks:
                 raise RuntimeError('Piper returned zero audio chunks. Model phonemizer may not support this text/language.')
             first=chunks[0]
