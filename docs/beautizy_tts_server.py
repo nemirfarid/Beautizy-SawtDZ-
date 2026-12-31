@@ -68,11 +68,17 @@ def synthesize(req:SynthRequest):
         length_scale=1/max(.6,min(1.6,req.speed))
         with tempfile.NamedTemporaryFile(suffix=".wav",delete=False) as tmp: wav_path=tmp.name
         try:
-            with wave.open(wav_path,"wb") as wav_file:
-                wav_file.setnchannels(1)
-                wav_file.setsampwidth(2)
-                wav_file.setframerate(int(voice.config.sample_rate))
-                voice.synthesize_wav(req.text,wav_file,set_wav_format=False,speaker_id=sid)
+            # Build WAV ourselves from Piper audio chunks, avoiding Piper's lazy WAV-header bug.
+            chunks=list(voice.synthesize(req.text, speaker_id=sid))
+            if not chunks:
+                raise RuntimeError('Piper returned zero audio chunks. Model phonemizer may not support this text/language.')
+            first=chunks[0]
+            with wave.open(wav_path,'wb') as wav_file:
+                wav_file.setnchannels(int(first.sample_channels))
+                wav_file.setsampwidth(int(first.sample_width))
+                wav_file.setframerate(int(first.sample_rate))
+                for chunk in chunks:
+                    wav_file.writeframes(chunk.audio_int16_bytes)
             audio=Path(wav_path).read_bytes()
             if len(audio)<44 or audio[:4]!=b"RIFF" or audio[8:12]!=b"WAVE": raise RuntimeError(f"Invalid WAV output, bytes={len(audio)}")
             return Response(audio,media_type="audio/wav",headers={"X-SawtDZ-Engine":"Piper-Python","X-SawtDZ-Model":PIPER_MODEL_REPO,"X-SawtDZ-Version":app.version})
