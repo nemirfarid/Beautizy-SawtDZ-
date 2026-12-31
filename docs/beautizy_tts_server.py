@@ -1,141 +1,81 @@
-"""BEAUTIZY SAWT AI — FastAPI TTS backend for real Algerian Daridja."""
+"""SawtDZ Piper backend; downloads the exact ONNX + matching JSON config."""
 from __future__ import annotations
-import base64
-import os
-import subprocess
-import tempfile
+import json, os, shutil, subprocess, tempfile
 from pathlib import Path
 from typing import Optional
-
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-MODEL_ID = os.getenv("BEAUTIZY_MODEL", "hadra_tts_piper")
-PIPER_MODEL_PATH = os.getenv("PIPER_MODEL_PATH", "")
-PIPER_MODEL_REPO = os.getenv("PIPER_MODEL_REPO", "touati-kamel/Hadra-TTS-piper")
-PIPER_MODEL_FILENAME = os.getenv("PIPER_MODEL_FILENAME", "")
-PIPER_MODEL_CACHE = os.getenv("PIPER_MODEL_CACHE", "./models/hadra-piper")
-KASBAH_CKPT_PATH = os.getenv("KASBAH_CKPT_PATH", "")
-KASBAH_REF_WAV = os.getenv("KASBAH_REF_WAV", "")
-KASBAH_REF_TEXT = os.getenv("KASBAH_REF_TEXT", "")
-
-MODEL_LICENSES = {
-    "hadra_tts_piper": "MIT License (verify dataset/source rights before commercial production)",
-    "kasbah_tts_v0": "MIT License (base Habibi-TTS ALG: Apache 2.0)",
-    "el_harrachi_lite": "algerian-nlp-community-model-1.0 (NON COMMERCIAL)",
-    "hadra_tts_xtts": "Coqui CPML 1.0.0 (NON COMMERCIAL)",
-}
-app = FastAPI(title="BEAUTIZY SAWT AI — Algerian Daridja TTS", version="1.1.0")
-
+MODEL_ID=os.getenv("BEAUTIZY_MODEL","hadra_tts_piper")
+PIPER_MODEL_PATH=os.getenv("PIPER_MODEL_PATH","")
+PIPER_MODEL_REPO=os.getenv("PIPER_MODEL_REPO","touati-kamel/Hadra-TTS-piper")
+PIPER_MODEL_FILENAME=os.getenv("PIPER_MODEL_FILENAME","")
+PIPER_MODEL_CACHE=os.getenv("PIPER_MODEL_CACHE","/content/hadra-model-cache")
+PIPER_CONFIG_PATH=os.getenv("PIPER_CONFIG_PATH","")
+app=FastAPI(title="SawtDZ Daridja Piper",version="1.2.0")
 
 class SynthRequest(BaseModel):
-    text: str = Field(..., min_length=1, max_length=2500)
-    style: str = "femme_elegante"
-    speed: float = Field(1.0, ge=0.6, le=1.6)
-    pause_mode: str = "medium"
-    pause_ms: int = Field(420, ge=100, le=1500)
-    expressiveness: float = Field(0.55, ge=0.0, le=1.0)
-    model_id: Optional[str] = None
-    voice_id: Optional[str] = None
-    reference_audio_base64: Optional[str] = None
+    text:str=Field(...,min_length=1,max_length=2500)
+    style:str="femme_elegante"
+    speed:float=Field(1.0,ge=0.6,le=1.6)
+    pause_mode:str="medium"
+    pause_ms:int=Field(420,ge=100,le=1500)
+    expressiveness:float=Field(0.55,ge=0.0,le=1.0)
+    model_id:Optional[str]=None
+    voice_id:Optional[str]=None
+    reference_audio_base64:Optional[str]=None
 
-
-def _resolve_piper_model() -> str:
-    """Download genuine ONNX weights from Hugging Face and cache them between requests."""
-    global PIPER_MODEL_PATH
+def resolve_model():
+    global PIPER_MODEL_PATH,PIPER_CONFIG_PATH
     if PIPER_MODEL_PATH and Path(PIPER_MODEL_PATH).is_file():
-        return PIPER_MODEL_PATH
-    from huggingface_hub import HfApi, hf_hub_download
-    files = HfApi().list_repo_files(repo_id=PIPER_MODEL_REPO)
-    onnx_files = [name for name in files if name.lower().endswith(".onnx")]
-    chosen = PIPER_MODEL_FILENAME or (onnx_files[0] if len(onnx_files) == 1 else "")
-    if not chosen or chosen not in onnx_files:
-        raise RuntimeError(
-            f"Repo {PIPER_MODEL_REPO}: {len(onnx_files)} ONNX files found. "
-            "Set PIPER_MODEL_FILENAME to the exact model filename."
-        )
-    PIPER_MODEL_PATH = hf_hub_download(
-        repo_id=PIPER_MODEL_REPO, filename=chosen, cache_dir=PIPER_MODEL_CACHE
-    )
-    config_name = chosen + ".json"
-    if config_name in files:
-        hf_hub_download(repo_id=PIPER_MODEL_REPO, filename=config_name, cache_dir=PIPER_MODEL_CACHE)
-    return PIPER_MODEL_PATH
+        config=PIPER_CONFIG_PATH or PIPER_MODEL_PATH+".json"
+        if not Path(config).is_file(): raise RuntimeError("Matching model config JSON missing: "+config)
+        return PIPER_MODEL_PATH,config
+    from huggingface_hub import HfApi,hf_hub_download
+    files=HfApi().list_repo_files(repo_id=PIPER_MODEL_REPO)
+    onnx=[x for x in files if x.lower().endswith(".onnx")]
+    chosen=PIPER_MODEL_FILENAME or (onnx[0] if len(onnx)==1 else "")
+    if not chosen or chosen not in onnx:
+        raise RuntimeError(f"Repo {PIPER_MODEL_REPO} has {len(onnx)} ONNX files; set PIPER_MODEL_FILENAME. Files: {onnx[:10]}")
+    config_name=chosen+".json"
+    if config_name not in files: raise RuntimeError("No matching config in repo: "+config_name)
+    PIPER_MODEL_PATH=hf_hub_download(repo_id=PIPER_MODEL_REPO,filename=chosen,cache_dir=PIPER_MODEL_CACHE)
+    PIPER_CONFIG_PATH=hf_hub_download(repo_id=PIPER_MODEL_REPO,filename=config_name,cache_dir=PIPER_MODEL_CACHE)
+    return PIPER_MODEL_PATH,PIPER_CONFIG_PATH
 
-
-def _engine_ready() -> bool:
-    if MODEL_ID == "hadra_tts_piper":
-        return bool(PIPER_MODEL_PATH and Path(PIPER_MODEL_PATH).is_file())
-    if MODEL_ID == "kasbah_tts_v0":
-        return bool(KASBAH_CKPT_PATH and Path(KASBAH_CKPT_PATH).is_file())
-    return False
-
+def speaker_id(config,requested):
+    try: count=int(json.loads(Path(config).read_text()).get("num_speakers",1))
+    except Exception: return None
+    if count<=1: return None
+    aliases={"femme_dynamique":0,"kahwa":0,"homme_pro":1,"rawi":1,"femme_elegante":2,"femme_chaleureuse":2,"loubna":2}
+    try: n=int(requested)
+    except (ValueError,TypeError): n=aliases.get(requested,0)
+    return str(n) if 0<=n<count else "0"
 
 @app.get("/health")
 def health():
-    return {
-        "status": "ready" if _engine_ready() else "model_download_on_first_synthesis",
-        "engine": MODEL_ID,
-        "model_repo": PIPER_MODEL_REPO if MODEL_ID == "hadra_tts_piper" else None,
-        "license": MODEL_LICENSES.get(MODEL_ID, "unknown"),
-        "note": "The actual Daridja ONNX model downloads on first /tts call; no demo audio is returned.",
-    }
-
+    return {"status":"service_online","engine":MODEL_ID,"piper_cli_found":bool(shutil.which("piper")),"model_repo":PIPER_MODEL_REPO,"model_loaded":bool(PIPER_MODEL_PATH and Path(PIPER_MODEL_PATH).is_file()),"note":"Health does not prove TTS works; POST /tts to run inference."}
 
 @app.post("/tts")
-def synthesize(req: SynthRequest):
-    if MODEL_ID == "hadra_tts_piper":
-        try:
-            model_path = _resolve_piper_model()
-        except Exception as exc:
-            raise HTTPException(status_code=503, detail=f"Hadra Piper model unavailable: {exc}")
-        length_scale = round(1.0 / max(0.6, min(1.6, req.speed)), 3)
-        noise_scale = round(0.35 + req.expressiveness * 0.55, 3)
-        sentence_silence = round(req.pause_ms / 1000.0, 3)
-        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
-            wav_path = tmp.name
-        speaker_map = {
-            "femme_dynamique": "0", "kahwa": "0", "0": "0",
-            "homme_pro": "1", "rawi": "1", "1": "1",
-            "femme_elegante": "2", "femme_chaleureuse": "2", "loubna": "2", "2": "2",
-        }
-        requested_speaker = req.voice_id or req.style
-        try:
-            cmd = [
-                "piper", "--model", model_path,
-                "--length_scale", str(length_scale),
-                "--noise_scale", str(noise_scale),
-                "--sentence_silence", str(sentence_silence),
-                "--output_file", wav_path,
-            ]
-            if requested_speaker in speaker_map:
-                cmd.extend(["--speaker", speaker_map[requested_speaker]])
-            proc = subprocess.run(
-                cmd, input=req.text.encode("utf-8"), stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE, timeout=120,
-            )
-            if proc.returncode:
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"Piper synthesis error: {proc.stderr.decode('utf-8', errors='ignore')[:400]}",
-                )
-            audio = Path(wav_path).read_bytes()
-            if len(audio) < 44:
-                raise HTTPException(status_code=500, detail="Piper returned an empty/invalid WAV.")
-            return Response(
-                content=audio, media_type="audio/wav",
-                headers={"X-Beautizy-Engine": f"Hadra-TTS-piper · {PIPER_MODEL_REPO} · speaker {requested_speaker} · MIT"},
-            )
-        finally:
-            Path(wav_path).unlink(missing_ok=True)
+def synthesize(req:SynthRequest):
+    try: model,config=resolve_model()
+    except Exception as e: raise HTTPException(503,detail=f"Model/config resolution failed ({type(e).__name__}): {e}")
+    exe=shutil.which("piper")
+    if not exe: raise HTTPException(503,detail="Piper CLI is not installed. Install package piper-tts in this runtime.")
+    with tempfile.NamedTemporaryFile(suffix=".wav",delete=False) as tmp: wav=tmp.name
+    try:
+        cmd=[exe,"--model",model,"--config",config,"--length_scale",str(round(1/max(.6,min(1.6,req.speed)),3)),"--noise_scale",str(round(.35+req.expressiveness*.55,3)),"--sentence_silence",str(round(req.pause_ms/1000,3)),"--output_file",wav]
+        sp=speaker_id(config,req.voice_id or req.style)
+        if sp is not None: cmd += ["--speaker",sp]
+        p=subprocess.run(cmd,input=req.text.encode(),capture_output=True,timeout=180)
+        if p.returncode:
+            raise HTTPException(500,detail=f"Piper exit {p.returncode}; stderr={p.stderr.decode(errors='replace')[-1800:]}; stdout={p.stdout.decode(errors='replace')[-500:]}")
+        audio=Path(wav).read_bytes()
+        if len(audio)<44 or audio[:4]!=b"RIFF" or audio[8:12]!=b"WAVE": raise HTTPException(500,detail=f"Invalid WAV from Piper, size={len(audio)}")
+        return Response(audio,media_type="audio/wav",headers={"X-SawtDZ-Engine":"Piper","X-SawtDZ-Model":PIPER_MODEL_REPO})
+    except subprocess.TimeoutExpired: raise HTTPException(504,detail="Piper inference timeout (180s)")
+    finally: Path(wav).unlink(missing_ok=True)
 
-    if MODEL_ID == "kasbah_tts_v0":
-        raise HTTPException(
-            status_code=501,
-            detail="KasbahTTS is not wired into this lightweight Piper endpoint yet. Use Hadra-TTS-piper for real Daridja synthesis.",
-        )
-    raise HTTPException(
-        status_code=501,
-        detail=f"Engine '{MODEL_ID}' is not activated. Check its license and backend guide.",
-    )
+@app.get("/tts-test")
+def tts_test(): return synthesize(SynthRequest(text="Salam, marhba bik fi SawtDZ."))
