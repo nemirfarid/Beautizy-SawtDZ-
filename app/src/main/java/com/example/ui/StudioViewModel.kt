@@ -225,8 +225,11 @@ class StudioViewModel(
         }
 
         val config = engineConfig.value
-        val isBackendConfigured = config.endpointUrl.isNotBlank() &&
-            _uiState.value.connectionStatus is ConnectionStatus.Connected
+        val isLocalHadraReadyToRun = config.selectedModelId == "hadra_tts_piper" &&
+            config.endpointUrl.isBlank()
+        val isBackendConfigured = isLocalHadraReadyToRun ||
+            (config.endpointUrl.isNotBlank() &&
+                _uiState.value.connectionStatus is ConnectionStatus.Connected)
 
         if (!isBackendConfigured) {
             // Honest rule: never fake a Daridja neural voice. Show explicit Demo Mode dialog!
